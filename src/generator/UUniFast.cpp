@@ -10,7 +10,7 @@ std::vector<double> uunifast(int n, double totalU, Rng& rng){
 
     for(int i=0; i<n-1; i++){
         double uniform = rng.uniform01();
-        double nextSumU = sumU * pow(uniform, 1.0 / (n - i));
+        double nextSumU = sumU * pow(uniform, 1.0 / (n - i - 1));
         u[i] = sumU - nextSumU;
         sumU = nextSumU;
     }
