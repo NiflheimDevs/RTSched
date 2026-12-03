@@ -13,7 +13,7 @@ $(TARGET): $(SRCS) $(HDRS)
 run: $(TARGET)
 	./$(TARGET)
 
-clear:
+clean:
 	del /Q /F $(TARGET)
 
-.PHONY: run clear
+.PHONY: run clean
