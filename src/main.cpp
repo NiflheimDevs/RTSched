@@ -1,23 +1,54 @@
 #include <iostream>
 #include <vector>
+#include <cmath>
 
 
-
-//Test Part3
+// Test Part4
+#include "generator/Periods.hpp"
 #include "generator/UUniFast.hpp"
-#include "util/Random.hpp"
-int main() {
-    rts::Rng rng(42);
-    std::vector<double> u = rts::uunifast(10, 0.60, rng);
 
-    double sum = 0.0;
+int main() {
+    std::vector<rts::Tick> cands = rts::periodCandidates(20, 100, 1200);
+    std::cout << "candidates:";
+    for (size_t i = 0; i < cands.size(); ++i) std::cout << " " << cands[i];
+    std::cout << "\n";
+
+    rts::Rng rng(42);
+    std::vector<rts::Tick> T = rts::drawPeriods(10, cands, rng);   // periods first
+    std::vector<double>    u = rts::uunifast(10, 0.60, rng);       // then utilizations
+
+    double total = 0.0;
+    std::cout << "ID\tT\tU_i\t\tC\treal U_i\n";
     for (int i = 0; i < 10; ++i) {
-        std::cout << "U" << i + 1 << " = " << u[i] << "\n";
-        sum += u[i];
+        rts::Tick C = static_cast<rts::Tick>(std::floor(u[i] * T[i] + 0.5));  // round
+        if (C < 1) C = 1;                                                   // C must be >= 1
+        double real = static_cast<double>(C) / T[i];
+        total += real;
+        std::cout << i + 1 << "\t" << T[i] << "\t" << u[i] << "\t" << C << "\t" << real << "\n";
     }
-    std::cout << "sum = " << sum << "\n";
+    std::cout << "total U = " << total << "\n";
     return 0;
 }
+
+
+
+
+
+// //Test Part3
+// #include "generator/UUniFast.hpp"
+// #include "util/Random.hpp"
+// int main() {
+//     rts::Rng rng(42);
+//     std::vector<double> u = rts::uunifast(10, 0.60, rng);
+
+//     double sum = 0.0;
+//     for (int i = 0; i < 10; ++i) {
+//         std::cout << "U" << i + 1 << " = " << u[i] << "\n";
+//         sum += u[i];
+//     }
+//     std::cout << "sum = " << sum << "\n";
+//     return 0;
+// }
 
 
 
