@@ -1,34 +1,72 @@
 #include <iostream>
 #include <vector>
 #include <cmath>
+#include <map>
 
 
-// Test Part4
-#include "generator/Periods.hpp"
-#include "generator/UUniFast.hpp"
 
+// Test part5(even the tests are written by ai now =[)
+#include "generator/TaskGenerator.hpp"
 int main() {
-    std::vector<rts::Tick> cands = rts::periodCandidates(20, 100, 1200);
-    std::cout << "candidates:";
-    for (size_t i = 0; i < cands.size(); ++i) std::cout << " " << cands[i];
-    std::cout << "\n";
+    rts::GeneratorConfig cfg;            // defaults: n=10, U=0.60, seed=42, ...
+    rts::GenerationResult res = rts::generateTaskSet(cfg);
 
-    rts::Rng rng(42);
-    std::vector<rts::Tick> T = rts::drawPeriods(10, cands, rng);   // periods first
-    std::vector<double>    u = rts::uunifast(10, 0.60, rng);       // then utilizations
-
-    double total = 0.0;
-    std::cout << "ID\tT\tU_i\t\tC\treal U_i\n";
-    for (int i = 0; i < 10; ++i) {
-        rts::Tick C = static_cast<rts::Tick>(std::floor(u[i] * T[i] + 0.5));  // round
-        if (C < 1) C = 1;                                                   // C must be >= 1
-        double real = static_cast<double>(C) / T[i];
-        total += real;
-        std::cout << i + 1 << "\t" << T[i] << "\t" << u[i] << "\t" << C << "\t" << real << "\n";
+    if (!res.ok) {
+        std::cout << "FAILED after " << res.attempts << " attempts\n";
+    } else {
+        double total = 0.0;
+        std::cout << "ID\tC\tT\tD\tU_i\n";
+        for (size_t i = 0; i < res.tasks.size(); ++i) {
+            const rts::Task& t = res.tasks[i];
+            std::cout << t.id << "\t" << t.wcet << "\t" << t.period << "\t"
+                      << t.deadline << "\t" << t.utilization() << "\n";
+            total += t.utilization();
+        }
+        std::cout << "total U = " << total << ", attempts = " << res.attempts << "\n";
     }
-    std::cout << "total U = " << total << "\n";
+
+    std::map<std::string, int>::const_iterator it;
+    for (it = res.rejections.begin(); it != res.rejections.end(); ++it)
+        std::cout << "rejected " << it->second << "x: " << it->first << "\n";
     return 0;
 }
+
+
+
+
+
+
+
+
+
+
+
+//// Test Part4
+// #include "generator/Periods.hpp"
+// #include "generator/UUniFast.hpp"
+
+// int main() {
+//     std::vector<rts::Tick> cands = rts::periodCandidates(20, 100, 1200);
+//     std::cout << "candidates:";
+//     for (size_t i = 0; i < cands.size(); ++i) std::cout << " " << cands[i];
+//     std::cout << "\n";
+
+//     rts::Rng rng(42);
+//     std::vector<rts::Tick> T = rts::drawPeriods(10, cands, rng);   // periods first
+//     std::vector<double>    u = rts::uunifast(10, 0.60, rng);       // then utilizations
+
+//     double total = 0.0;
+//     std::cout << "ID\tT\tU_i\t\tC\treal U_i\n";
+//     for (int i = 0; i < 10; ++i) {
+//         rts::Tick C = static_cast<rts::Tick>(std::floor(u[i] * T[i] + 0.5));  // round
+//         if (C < 1) C = 1;                                                   // C must be >= 1
+//         double real = static_cast<double>(C) / T[i];
+//         total += real;
+//         std::cout << i + 1 << "\t" << T[i] << "\t" << u[i] << "\t" << C << "\t" << real << "\n";
+//     }
+//     std::cout << "total U = " << total << "\n";
+//     return 0;
+// }
 
 
 
