@@ -4,32 +4,65 @@
 #include <map>
 
 
-
-// Test part5(even the tests are written by ai now =[)
+#include "analysis/Analysis.hpp"
 #include "generator/TaskGenerator.hpp"
-int main() {
-    rts::GeneratorConfig cfg;            // defaults: n=10, U=0.60, seed=42, ...
-    rts::GenerationResult res = rts::generateTaskSet(cfg);
 
+int main() {
+    rts::GeneratorConfig cfg;
+    rts::GenerationResult res = rts::generateTaskSet(cfg);
     if (!res.ok) {
-        std::cout << "FAILED after " << res.attempts << " attempts\n";
-    } else {
-        double total = 0.0;
-        std::cout << "ID\tC\tT\tD\tU_i\n";
-        for (size_t i = 0; i < res.tasks.size(); ++i) {
-            const rts::Task& t = res.tasks[i];
-            std::cout << t.id << "\t" << t.wcet << "\t" << t.period << "\t"
-                      << t.deadline << "\t" << t.utilization() << "\n";
-            total += t.utilization();
-        }
-        std::cout << "total U = " << total << ", attempts = " << res.attempts << "\n";
+        std::cout << "generation failed\n";
+        return 1;
     }
 
-    std::map<std::string, int>::const_iterator it;
-    for (it = res.rejections.begin(); it != res.rejections.end(); ++it)
-        std::cout << "rejected " << it->second << "x: " << it->first << "\n";
+    rts::Analysis a = rts::analyzeTaskSet(res.tasks);
+
+    std::cout << "ID\tC\tT\tU_i\t\tjobs/H\n";
+    for (size_t i = 0; i < res.tasks.size(); ++i) {
+        const auto& t = res.tasks[i];
+        std::cout << t.id << "\t" << t.wcet << "\t" << t.period << "\t"
+                  << t.utilization() << "\t" << a.jobsPerTask[i] << "\n";
+    }
+    std::cout << "total U     = " << a.totalU << "\n";
+    std::cout << "hyperperiod = " << a.hyperperiod << "\n";
+    std::cout << "total jobs  = " << a.totalJobs << "\n";
+    std::cout << "EDF         = " << (a.edfOk ? "schedulable" : "NOT schedulable") << "\n";
+    std::cout << "frame sizes =";
+    for (rts::Tick f : a.frameSizes) std::cout << " " << f;
+    std::cout << "\n";
     return 0;
 }
+
+
+
+
+
+
+// // Test part5(even the tests are written by ai now =[)
+// #include "generator/TaskGenerator.hpp"
+// int main() {
+//     rts::GeneratorConfig cfg;            // defaults: n=10, U=0.60, seed=42, ...
+//     rts::GenerationResult res = rts::generateTaskSet(cfg);
+
+//     if (!res.ok) {
+//         std::cout << "FAILED after " << res.attempts << " attempts\n";
+//     } else {
+//         double total = 0.0;
+//         std::cout << "ID\tC\tT\tD\tU_i\n";
+//         for (size_t i = 0; i < res.tasks.size(); ++i) {
+//             const rts::Task& t = res.tasks[i];
+//             std::cout << t.id << "\t" << t.wcet << "\t" << t.period << "\t"
+//                       << t.deadline << "\t" << t.utilization() << "\n";
+//             total += t.utilization();
+//         }
+//         std::cout << "total U = " << total << ", attempts = " << res.attempts << "\n";
+//     }
+
+//     std::map<std::string, int>::const_iterator it;
+//     for (it = res.rejections.begin(); it != res.rejections.end(); ++it)
+//         std::cout << "rejected " << it->second << "x: " << it->first << "\n";
+//     return 0;
+// }
 
 
 

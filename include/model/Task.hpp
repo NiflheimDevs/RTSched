@@ -1,6 +1,8 @@
 #ifndef RTSCHED_MODEL_TASK_HPP
 #define RTSCHED_MODEL_TASK_HPP
 
+#include <vector>
+
 namespace rts {
 
 
@@ -15,6 +17,7 @@ struct Task{
     double utilization() const; //const so it wont change the Task object
 };
 
+double totalUtilization(std::vector<Task>& tasks);
 
 } // namespace rts
 

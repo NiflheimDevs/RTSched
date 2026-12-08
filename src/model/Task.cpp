@@ -8,4 +8,12 @@ namespace rts{
         return (double)(wcet) / (double)(period);
     }
 
+    double totalUtilization(std::vector<Task>& tasks){
+        double u=0.0;
+        for (Task t : tasks){
+            u += t.utilization();
+        }
+        return u;
+    }
+
 }

@@ -4,20 +4,23 @@
 #include "generator/Periods.hpp"
 #include "generator/UUniFast.hpp"
 #include "util/Random.hpp"
-
+#include "analysis/Schedulability.hpp"
 namespace rts{
 
+//The function moved to Task file
+/*
 double totalU(const std::vector<Task>& tasks){
     double u = 0.0;
     //without & it copies and wont refrence it
     for (auto& t : tasks) u += t.utilization();
     return u;
 }
+*/
 
 //Nudging Ci so we can be within the tolerance range
 void correctU(std::vector<Task>& tasks, double target, double tol){
     for(int step=0; step < 1000; step++){
-        double err = totalU(tasks) - target;
+        double err = totalUtilization(tasks) - target;
         if(std::fabs(err) <= tol) 
             return; //nigga its floating absolute
         
@@ -84,14 +87,14 @@ GenerationResult generateTaskSet(GeneratorConfig& cfg) {
 
         // 5. fix the rounding error
         correctU(tasks, cfg.targetU, cfg.tolerance);
-        double U = totalU(tasks);
+        double U = totalUtilization(tasks);
         if (std::fabs(U - cfg.targetU) > cfg.tolerance) {
             res.rejections["U outside tolerance after correction"]++;
             continue;
         }
 
         // 6. EDF: schedulable if U <= 1 (D = T)
-        if (U > 1.0) {
+        if (!edfSchedulable(tasks)) {
             res.rejections["not schedulable under EDF (U > 1)"]++;
             continue;
         }
