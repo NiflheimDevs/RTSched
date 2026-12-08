@@ -4,8 +4,12 @@
 #include <map>
 
 
+// Part7
+#include <string>
 #include "analysis/Analysis.hpp"
 #include "generator/TaskGenerator.hpp"
+#include "io/CsvIO.hpp"
+#include "io/Report.hpp"
 
 int main() {
     rts::GeneratorConfig cfg;
@@ -15,23 +19,61 @@ int main() {
         return 1;
     }
 
+    // 1. report on screen
     rts::Analysis a = rts::analyzeTaskSet(res.tasks);
+    rts::printReport(std::cout, res.tasks, a);
 
-    std::cout << "ID\tC\tT\tU_i\t\tjobs/H\n";
-    for (size_t i = 0; i < res.tasks.size(); ++i) {
-        const auto& t = res.tasks[i];
-        std::cout << t.id << "\t" << t.wcet << "\t" << t.period << "\t"
-                  << t.utilization() << "\t" << a.jobsPerTask[i] << "\n";
+    // 2. save
+    if (!rts::writeTaskSet("data/taskset.csv", res.tasks, cfg, res.attempts)) {
+        std::cout << "cannot write data/taskset.csv (does the data folder exist?)\n";
+        return 1;
     }
-    std::cout << "total U     = " << a.totalU << "\n";
-    std::cout << "hyperperiod = " << a.hyperperiod << "\n";
-    std::cout << "total jobs  = " << a.totalJobs << "\n";
-    std::cout << "EDF         = " << (a.edfOk ? "schedulable" : "NOT schedulable") << "\n";
-    std::cout << "frame sizes =";
-    for (rts::Tick f : a.frameSizes) std::cout << " " << f;
-    std::cout << "\n";
+    std::cout << "\nSaved to data/taskset.csv\n";
+
+    // 3. read it back and check it is the same set
+    std::vector<rts::Task> loaded;
+    std::string error;
+    if (!rts::readTaskSet("data/taskset.csv", loaded, error)) {
+        std::cout << "read error: " << error << "\n";
+        return 1;
+    }
+    rts::Analysis b = rts::analyzeTaskSet(loaded);
+    std::cout << "Read back " << loaded.size() << " tasks, U = " << b.totalU << "\n";
     return 0;
 }
+
+
+
+
+// // Test 6
+// #include "analysis/Analysis.hpp"
+// #include "generator/TaskGenerator.hpp"
+
+// int main() {
+//     rts::GeneratorConfig cfg;
+//     rts::GenerationResult res = rts::generateTaskSet(cfg);
+//     if (!res.ok) {
+//         std::cout << "generation failed\n";
+//         return 1;
+//     }
+
+//     rts::Analysis a = rts::analyzeTaskSet(res.tasks);
+
+//     std::cout << "ID\tC\tT\tU_i\t\tjobs/H\n";
+//     for (size_t i = 0; i < res.tasks.size(); ++i) {
+//         const auto& t = res.tasks[i];
+//         std::cout << t.id << "\t" << t.wcet << "\t" << t.period << "\t"
+//                   << t.utilization() << "\t" << a.jobsPerTask[i] << "\n";
+//     }
+//     std::cout << "total U     = " << a.totalU << "\n";
+//     std::cout << "hyperperiod = " << a.hyperperiod << "\n";
+//     std::cout << "total jobs  = " << a.totalJobs << "\n";
+//     std::cout << "EDF         = " << (a.edfOk ? "schedulable" : "NOT schedulable") << "\n";
+//     std::cout << "frame sizes =";
+//     for (rts::Tick f : a.frameSizes) std::cout << " " << f;
+//     std::cout << "\n";
+//     return 0;
+// }
 
 
 
