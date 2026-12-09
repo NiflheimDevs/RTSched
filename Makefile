@@ -11,9 +11,12 @@ $(TARGET): $(SRCS) $(HDRS)
 	$(CXX) $(CXXFLAGS) $(SRCS) -o $(TARGET)
 
 run: $(TARGET)
-	./$(TARGET)
+	./$(TARGET) $(ARGS)
 
-clear:
+generate: $(TARGET)
+	./$(TARGET) generate --seed 42
+
+clean:
 	del /Q /F $(TARGET)
 
-.PHONY: run clear
+.PHONY: run clean generate
