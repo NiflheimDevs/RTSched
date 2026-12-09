@@ -4,43 +4,56 @@
 #include <map>
 
 
-// Part7
-#include <string>
-#include "analysis/Analysis.hpp"
-#include "generator/TaskGenerator.hpp"
-#include "io/CsvIO.hpp"
-#include "io/Report.hpp"
 
-int main() {
-    rts::GeneratorConfig cfg;
-    rts::GenerationResult res = rts::generateTaskSet(cfg);
-    if (!res.ok) {
-        std::cout << "generation failed\n";
-        return 1;
-    }
 
-    // 1. report on screen
-    rts::Analysis a = rts::analyzeTaskSet(res.tasks);
-    rts::printReport(std::cout, res.tasks, a);
 
-    // 2. save
-    if (!rts::writeTaskSet("data/taskset.csv", res.tasks, cfg, res.attempts)) {
-        std::cout << "cannot write data/taskset.csv (does the data folder exist?)\n";
-        return 1;
-    }
-    std::cout << "\nSaved to data/taskset.csv\n";
+// Phase1.End
+#include "app/Cli.hpp"
 
-    // 3. read it back and check it is the same set
-    std::vector<rts::Task> loaded;
-    std::string error;
-    if (!rts::readTaskSet("data/taskset.csv", loaded, error)) {
-        std::cout << "read error: " << error << "\n";
-        return 1;
-    }
-    rts::Analysis b = rts::analyzeTaskSet(loaded);
-    std::cout << "Read back " << loaded.size() << " tasks, U = " << b.totalU << "\n";
-    return 0;
+int main(int argc, char** argv) {
+    return rts::runCli(argc, argv);
 }
+
+
+
+
+// // Part7
+// #include <string>
+// #include "analysis/Analysis.hpp"
+// #include "generator/TaskGenerator.hpp"
+// #include "io/CsvIO.hpp"
+// #include "io/Report.hpp"
+
+// int main() {
+//     rts::GeneratorConfig cfg;
+//     rts::GenerationResult res = rts::generateTaskSet(cfg);
+//     if (!res.ok) {
+//         std::cout << "generation failed\n";
+//         return 1;
+//     }
+
+//     // 1. report on screen
+//     rts::Analysis a = rts::analyzeTaskSet(res.tasks);
+//     rts::printReport(std::cout, res.tasks, a);
+
+//     // 2. save
+//     if (!rts::writeTaskSet("data/taskset.csv", res.tasks, cfg, res.attempts)) {
+//         std::cout << "cannot write data/taskset.csv (does the data folder exist?)\n";
+//         return 1;
+//     }
+//     std::cout << "\nSaved to data/taskset.csv\n";
+
+//     // 3. read it back and check it is the same set
+//     std::vector<rts::Task> loaded;
+//     std::string error;
+//     if (!rts::readTaskSet("data/taskset.csv", loaded, error)) {
+//         std::cout << "read error: " << error << "\n";
+//         return 1;
+//     }
+//     rts::Analysis b = rts::analyzeTaskSet(loaded);
+//     std::cout << "Read back " << loaded.size() << " tasks, U = " << b.totalU << "\n";
+//     return 0;
+// }
 
 
 
