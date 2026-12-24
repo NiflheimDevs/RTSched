@@ -2,12 +2,16 @@
 
 A real-time scheduling simulator for a single-core processor, built in phases.
 
-**Phase 1** is a console program that generates a random set of periodic tasks at a target utilization. It then analyzes the set (hyperperiod, job count, EDF schedulability, cyclic-executive frame sizes) and saves it as a CSV file for the later phases to use.
+| Phase | What it does |
+|---|---|
+| **1** | Generates a random set of periodic tasks at a target utilization, analyzes it (hyperperiod, job count, EDF schedulability, cyclic-executive frame sizes) and saves it as a CSV file. |
+| **2** | Schedules that task set with preemptive **EDF** over one hyperperiod. Writes the schedule (every execution segment), the idle intervals and a report with completions, deadline misses, preemptions, idle ratio and observed utilization. A Python script draws the Gantt chart. |
 
 ## Requirements
 
 - A C++11 compiler: `g++` (tested with MinGW GCC 6.3 on Windows and GCC 13 on Linux)
 - GNU make (`mingw32-make` on Windows)
+- For the Gantt chart only: Python 3 with matplotlib (`python -m pip install matplotlib`)
 
 ## Build
 
@@ -23,9 +27,19 @@ This produces `rtsched.exe` in the repository folder.
 | Make target | What it does |
 |---|---|
 | `mingw32-make` | Build the program |
-| `mingw32-make generate` | Build, then generate the standard set (seed 42) |
+| `mingw32-make generate` | Phase 1: generate the standard set (seed 42) into `data/taskset.csv` |
+| `mingw32-make simulate` | Phase 2: schedule `data/taskset.csv` with EDF and write the results into `data/` |
+| `mingw32-make gantt` | Phase 2: draw `data/gantt.png` (whole hyperperiod) and `data/gantt_zoom.png` (ticks 0–120) |
 | `mingw32-make run ARGS="..."` | Build, then run with your own arguments |
 | `mingw32-make clean` | Delete the program |
+
+The full flow is:
+
+```
+mingw32-make generate
+mingw32-make simulate
+mingw32-make gantt
+```
 
 > On Windows, run `make` from **PowerShell or cmd**. The `clean` target uses `cmd` syntax and does not work from Git Bash.
 
@@ -34,6 +48,7 @@ This produces `rtsched.exe` in the repository folder.
 ```
 rtsched generate [options]   generate a task set, print the report, save the CSV
 rtsched analyze --in FILE    load a saved task set and print its report
+rtsched simulate [options]   schedule a saved task set with EDF over one hyperperiod
 rtsched help                 show the usage text
 ```
 
@@ -54,6 +69,32 @@ In PowerShell, start the program with `.\rtsched.exe`.
 | `--out FILE` | Where to save the task set | `data/taskset.csv` |
 
 The seed is printed and saved in the CSV. Running again with the same seed and options gives exactly the same task set.
+
+### `simulate` options
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--in FILE` | Task set to schedule | `data/taskset.csv` |
+| `--dir DIR` | Folder for the output files (must exist) | `data` |
+
+`simulate` writes three files into the folder:
+
+| File | Contents |
+|---|---|
+| `schedule.csv` | One row per execution segment: `start,end,duration,task,job,status` (status `RUN` or `IDLE`; idle rows have `-` as task and job) |
+| `idle.csv` | One row per idle interval: `start,end,duration` |
+| `sim_report.txt` | Schedulability analysis, all statistics, the idle intervals and the full schedule table |
+
+The screen shows the same report with only the first 10 rows of each table. Deadline misses do not count as an error: the exit code stays 0 and a `WARNING` line is printed.
+
+### Gantt chart
+
+```
+python scripts/gantt.py --in data/schedule.csv --out data/gantt.png
+python scripts/gantt.py --start 600 --end 720 --out data/gantt_600.png
+```
+
+`--start` and `--end` choose the time window (default: the whole hyperperiod). One row per task, plus a row for idle time.
 
 ### Exit codes
 
@@ -109,6 +150,51 @@ Saved to data/taskset.csv
 .\rtsched.exe analyze --in data/taskset.csv
 ```
 
+**Schedule it with EDF**
+
+```
+.\rtsched.exe simulate
+```
+
+```
+Algorithm           = preemptive EDF (ties: earlier release, then lower task id)
+Task set U          = 0.6142
+EDF test (D = T)    = U <= 1, schedulable
+Hyperperiod H       = 1200
+
+Jobs                = 381
+Completed           = 381
+Deadline misses     = 0
+Preemptions         = 26
+Busy time           = 737
+Idle time           = 463
+Idle ratio          = 38.58 %
+Observed U          = 0.6142
+
+Idle intervals (82)
+   start     end  duration
+      36      40         4
+      43      48         5
+  ...
+
+Schedule (489 segments)
+   start     end    task     job  status
+       0       1       4       0  RUN
+       1       2       9       0  RUN
+  ...
+
+Wrote data/schedule.csv, data/idle.csv, data/sim_report.txt
+```
+
+**An overloaded set (U = 1.25) shows the miss detection**
+
+```
+.\rtsched.exe simulate --in data/overload.csv --dir out
+  ...
+  Deadline misses     = 2
+  WARNING: 2 deadline miss(es)
+```
+
 **Errors**
 
 ```
@@ -155,6 +241,17 @@ Each attempt:
 
 Failed attempts are counted by reason and printed.
 
+## How the EDF simulation works
+
+1. All jobs of one hyperperiod are created: job k of task i is released at rᵢ,ₖ = Oᵢ + k·Tᵢ and has the absolute deadline dᵢ,ₖ = rᵢ,ₖ + Dᵢ.
+2. The simulation is event-driven. At each step it releases the jobs whose time has come, picks the ready job with the earliest absolute deadline, and runs it until it finishes or the next job is released, whichever comes first.
+3. Ties on the deadline go to the job released earlier, then to the lower task id, so the schedule is deterministic.
+4. Every stretch of running or idling is recorded as a segment [start, end). A job that is preempted has several segments.
+5. A preemption is counted when a different job takes over while the previous one still has work left.
+6. A job that finishes after its deadline, or is still unfinished at H, counts as a deadline miss.
+
+With Dᵢ = Tᵢ, EDF meets every deadline exactly when U ≤ 1, and every generated set has U ≤ 1. The observed utilization (busy time / H) therefore equals the task set's U.
+
 ## Project layout
 
 ```
@@ -166,8 +263,11 @@ src/                code (.cpp), same folders
   util/             random number generator (xorshift32), gcd / lcm / hyperperiod
   generator/        UUniFast, period selection, task generator
   analysis/         EDF test, cyclic-executive frame sizes, full analysis
-  io/               CSV save/load, report
-data/               generated task sets
+  model/Job         jobs of one hyperperiod (Phase 2)
+  sim/              EDF simulator and statistics (Phase 2)
+  io/               CSV save/load, Phase 1 report, schedule/idle CSV and Phase 2 report
+scripts/gantt.py    Gantt chart from schedule.csv (Phase 2)
+data/               task sets and simulation output
 Makefile
 ```
 
