@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <ctime>
+#include <fstream>
 #include <iostream>
 #include <map>
 #include <sstream>
@@ -11,6 +12,9 @@
 #include "generator/TaskGenerator.hpp"
 #include "io/CsvIO.hpp"
 #include "io/Report.hpp"
+#include "io/SimOutput.hpp"
+#include "sim/Simulator.hpp"
+#include "sim/Statistics.hpp"
 
 namespace rts {
 
@@ -21,6 +25,7 @@ void printUsage() {
         "Usage:\n"
         "  rtsched generate [options]   generate a task set, print the report, save the CSV\n"
         "  rtsched analyze --in FILE    load a saved task set and print its report\n"
+        "  rtsched simulate [options]   schedule a saved task set with EDF over one hyperperiod\n"
         "  rtsched help                 show this text\n"
         "\n"
         "generate options:\n"
@@ -32,7 +37,12 @@ void printUsage() {
         "  --hyper-base H     periods are divisors of H    (default 1200)\n"
         "  --seed S           random seed 0..4294967295    (default: current time)\n"
         "  --max-attempts K   give up after K attempts     (default 1000)\n"
-        "  --out FILE         output CSV                   (default data/taskset.csv)\n";
+        "  --out FILE         output CSV                   (default data/taskset.csv)\n"
+        "\n"
+        "simulate options:\n"
+        "  --in FILE          task set to schedule         (default data/taskset.csv)\n"
+        "  --dir DIR          folder for the output files  (default data)\n"
+        "                     writes schedule.csv, idle.csv and sim_report.txt\n";
 }
 
 // Text -> number. False if the text is not exactly one number ("12x" fails).
@@ -143,6 +153,56 @@ int cmdAnalyze(int argc, char** argv) {
     return 0;
 }
 
+int cmdSimulate(int argc, char** argv) {
+    std::string inPath = "data/taskset.csv";
+    std::string dir = "data";
+
+    for (int i = 2; i < argc; i += 2) {
+        std::string name = argv[i];
+        if (i + 1 >= argc) {
+            std::cout << "error: " << name << " needs a value\n";
+            return 2;
+        }
+        std::string value = argv[i + 1];
+
+        if      (name == "--in")  inPath = value;
+        else if (name == "--dir") dir = value;
+        else {
+            std::cout << "error: unknown option " << name << " (try: rtsched help)\n";
+            return 2;
+        }
+    }
+
+    std::vector<Task> tasks;
+    std::string error;
+    if (!readTaskSet(inPath, tasks, error)) {
+        std::cout << "error: " << error << "\n";
+        return 1;
+    }
+
+    SimResult res = simulateEdf(tasks);
+    SimStats st = computeStats(res);
+
+    // Full report and the two CSV files
+    std::string schedulePath = dir + "/schedule.csv";
+    std::string idlePath     = dir + "/idle.csv";
+    std::string reportPath   = dir + "/sim_report.txt";
+
+    std::ofstream report(reportPath.c_str());
+    if (!report || !writeScheduleCsv(schedulePath, res) || !writeIdleCsv(idlePath, st)) {
+        std::cout << "error: cannot write to folder " << dir << " (does it exist?)\n";
+        return 1;
+    }
+    printSimReport(report, tasks, res, st, -1);
+
+    // Short report on screen
+    printSimReport(std::cout, tasks, res, st, 10);
+    std::cout << "\nWrote " << schedulePath << ", " << idlePath << ", " << reportPath << "\n";
+    if (st.missed > 0)
+        std::cout << "WARNING: " << st.missed << " deadline miss(es)\n";
+    return 0;
+}
+
 } // namespace
 
 int runCli(int argc, char** argv) {
@@ -154,6 +214,7 @@ int runCli(int argc, char** argv) {
     std::string command = argv[1];
     if (command == "generate") return cmdGenerate(argc, argv);
     if (command == "analyze")  return cmdAnalyze(argc, argv);
+    if (command == "simulate") return cmdSimulate(argc, argv);
     if (command == "help")     { printUsage(); return 0; }
 
     std::cout << "error: unknown command " << command << "\n\n";

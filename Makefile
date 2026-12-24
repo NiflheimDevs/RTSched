@@ -12,11 +12,14 @@ $(TARGET): $(SRCS) $(HDRS)
 run: $(TARGET)
 	./$(TARGET) $(ARGS)
 
+clean:
+	del /Q /F $(TARGET)
+
 generate: $(TARGET)
 	./$(TARGET) generate --seed 42
 
-clean:
-	del /Q /F $(TARGET)
+simulate: $(TARGET)
+	$(TARGET) simulate --in data/taskset.csv
 
 PYTHON = python
 gantt:
