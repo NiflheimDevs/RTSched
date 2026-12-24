@@ -6,7 +6,6 @@ TARGET = rtsched.exe
 SRCS = $(wildcard src/*.cpp src/*/*.cpp)
 HDRS = $(wildcard include/*/*.hpp)
 
-
 $(TARGET): $(SRCS) $(HDRS)
 	$(CXX) $(CXXFLAGS) $(SRCS) -o $(TARGET)
 
@@ -18,5 +17,10 @@ generate: $(TARGET)
 
 clean:
 	del /Q /F $(TARGET)
+
+PYTHON = python
+gantt:
+	$(PYTHON) scripts/gantt.py --in data/schedule.csv --out data/gantt.png
+	$(PYTHON) scripts/gantt.py --in data/schedule.csv --start 0 --end 120 --out data/gantt_zoom.png
 
 .PHONY: run clean generate
